@@ -11,7 +11,7 @@ export const MOCK_USERS: SeedUser[] = [
 	},
 	{
 		id			: '01FGUSER000000000000000002',
-		email		: 'admin@fashionglow.cl',
+		email		: 'admin@glowbyari.cl',
 		name		: 'Camila Rojas',
 		avatarUrl	: null,
 		role		: 'ADMIN',
@@ -19,7 +19,7 @@ export const MOCK_USERS: SeedUser[] = [
 	},
 	{
 		id			: '01FGUSER000000000000000003',
-		email		: 'sofia.mendoza@fashionglow.cl',
+		email		: 'sofia.mendoza@glowbyari.cl',
 		name		: 'Sofía Mendoza',
 		avatarUrl	: null,
 		role		: 'CUSTOMER',
@@ -27,7 +27,7 @@ export const MOCK_USERS: SeedUser[] = [
 	},
 	{
 		id			: '01FGUSER000000000000000004',
-		email		: 'diego.torres@fashionglow.cl',
+		email		: 'diego.torres@glowbyari.cl',
 		name		: 'Diego Torres',
 		avatarUrl	: null,
 		role		: 'CUSTOMER',

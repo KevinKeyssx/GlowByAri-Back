@@ -33,8 +33,8 @@ async function bootstrap(): Promise<void> {
 	);
 
 	const swaggerConfig: Omit<OpenAPIObject, 'paths'> = new DocumentBuilder()
-		.setTitle( 'FashionGlow API' )
-		.setDescription( 'Documentación de la API de FashionGlow' )
+		.setTitle( 'Glow By Ari API' )
+		.setDescription( 'Documentación de la API de Glow By Ari' )
 		.setVersion( '1.0' )
 		.build();
 
@@ -48,7 +48,7 @@ async function bootstrap(): Promise<void> {
 
 	const port: number = Number( process.env.PORT ) || 3000;
 	await app.listen( port );
-	logger.log( `🚀 FashionGlow Backend escuchando en http://localhost:${ port }/api/v1` );
+	logger.log( `🚀 Glow By Ari Backend escuchando en http://localhost:${ port }/api/v1` );
 	logger.log( `📑 Swagger disponible en http://localhost:${ port }/api/v1/docs` );
 }
 
