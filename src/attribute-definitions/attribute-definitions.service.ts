@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { ExportService } from '../common/export/export.service';
+import { ExportService, PdfCell } from '../common/export/export.service';
 import { AttributeDefinition, AttributeOption, Prisma, User } from '@prisma/client';
 import { CreateAttributeDefinitionDto } from './dto/create-attribute-definition.dto';
 import { UpdateAttributeDefinitionDto } from './dto/update-attribute-definition.dto';
@@ -158,11 +158,13 @@ export class AttributeDefinitionsService {
 
 		if ( definition.options.length > 0 ) {
 			let isSuperAdmin: boolean = false;
-			if ( requesterId ) {
+			const trimmedRequesterId: string = requesterId?.trim() ?? '';
+
+			if ( trimmedRequesterId ) {
 				const requester: User | null = await this.prisma.user.findUnique({
-					where : { id: requesterId },
+					where : { id : trimmedRequesterId },
 				});
-				if ( requester && requester.role === 'SUPER_ADMIN' ) {
+				if ( requester && requester.isActive && requester.role === 'SUPER_ADMIN' ) {
 					isSuperAdmin = true;
 				}
 			}
@@ -218,7 +220,7 @@ export class AttributeDefinitionsService {
 	async exportToPdf( filters?: FilterAttributeDefinitionsDto ): Promise<Buffer> {
 		const definitions: AttributeDefinitionWithOptions[] = await this.findAll( filters );
 
-		const rows: any[][] = definitions.map( ( def: AttributeDefinitionWithOptions ) => {
+		const rows: PdfCell[][] = definitions.map( ( def: AttributeDefinitionWithOptions ): PdfCell[] => {
 			const optionNames: string = def.options.map( ( o: AttributeOptionWithCount ): string => o.displayValue ).join( ', ' ) || '-';
 			const totalProds: number = def.options.reduce(
 				( sum: number, o: AttributeOptionWithCount ): number => sum + ( o._count?.productAttributes || 0 ),
@@ -238,7 +240,7 @@ export class AttributeDefinitionsService {
 		});
 
 		return await this.exportService.generatePdf({
-			title   : 'Fashion Glow - Catálogo de Definiciones de Atributos',
+			title   : 'GlowByAri - Catálogo de Definiciones de Atributos',
 			headers : [ 'Nombre Atributo', 'Slug', 'Filtrable', 'Estado', 'Opciones', 'Prendas', 'Valores Registrados', 'Fecha Registro' ],
 			widths  : [ 110, 90, 50, 50, 45, 45, '*', 70 ],
 			rows,
