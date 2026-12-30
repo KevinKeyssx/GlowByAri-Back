@@ -1,7 +1,7 @@
 import { Controller, Post, Patch, Delete, Param, Body, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiSecurity, ApiHeader, ApiOperation } from '@nestjs/swagger';
 
-import { XSecretGuard } from '../auth/guards/x-secret.guard';
+import { XSecretGuard, XAdminSecretGuard } from '../auth/guards/x-secret.guard';
 import {
 	VariantsService,
 	VariantImagesPayload,
@@ -41,6 +41,7 @@ export class VariantsController {
 	}
 
 	@Post()
+	@UseGuards( XAdminSecretGuard )
 	@ApiOperation({ summary: 'Crear una nueva variante para un producto existente' })
 	async createVariant(
 		@Body() dto: CreateExistingVariantDto,
@@ -49,6 +50,7 @@ export class VariantsController {
 	}
 
 	@Patch( ':variantId' )
+	@UseGuards( XAdminSecretGuard )
 	@ApiOperation({ summary: 'Actualizar datos de una variante existente' })
 	async updateVariant(
 		@Param( 'variantId' ) variantId: string,
@@ -58,6 +60,7 @@ export class VariantsController {
 	}
 
 	@Delete( ':variantId' )
+	@UseGuards( XAdminSecretGuard )
 	@ApiOperation({ summary: 'Eliminar una variante existente conservando el pool de imágenes' })
 	async deleteVariant(
 		@Param( 'variantId' ) variantId: string,
@@ -66,6 +69,7 @@ export class VariantsController {
 	}
 
 	@Post( ':variantId/images' )
+	@UseGuards( XAdminSecretGuard )
 	@ApiOperation({ summary: 'Asociar una imagen existente del pool a una variante' })
 	async addImage(
 		@Param( 'variantId' ) variantId: string,
@@ -75,6 +79,7 @@ export class VariantsController {
 	}
 
 	@Patch( ':variantId/images/:imageId' )
+	@UseGuards( XAdminSecretGuard )
 	@ApiOperation({ summary: 'Actualizar position o isPrimary de una imagen asociada a una variante' })
 	async updateImage(
 		@Param( 'variantId' ) variantId: string,
@@ -85,6 +90,7 @@ export class VariantsController {
 	}
 
 	@Delete( ':variantId/images/:imageId' )
+	@UseGuards( XAdminSecretGuard )
 	@ApiOperation({ summary: 'Desvincular una imagen de una variante sin eliminarla de product_images' })
 	async removeImage(
 		@Param( 'variantId' ) variantId: string,
