@@ -1,4 +1,5 @@
-import { IsOptional, IsString, IsIn } from 'class-validator';
+import { IsOptional, IsString, IsIn, IsInt, Min, Max } from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class FilterUsersDto {
 	@IsOptional()
@@ -12,4 +13,17 @@ export class FilterUsersDto {
 	@IsOptional()
 	@IsIn( [ 'ALL', 'SUPER_ADMIN', 'ADMIN', 'CUSTOMER' ] )
 	role?: 'ALL' | 'SUPER_ADMIN' | 'ADMIN' | 'CUSTOMER';
+
+	@IsOptional()
+	@Type( () => Number )
+	@IsInt()
+	@Min( 1 )
+	page?: number;
+
+	@IsOptional()
+	@Type( () => Number )
+	@IsInt()
+	@Min( 1 )
+	@Max( 200 )
+	pageSize?: number;
 }
