@@ -3,7 +3,7 @@ import { ApiTags, ApiSecurity, ApiHeader, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { Subcategory } from '@prisma/client';
 
-import { XSecretGuard }                                 from '../auth/guards/x-secret.guard';
+import { XSecretGuard, XAdminSecretGuard }            from '../auth/guards/x-secret.guard';
 import { SubcategoriesService, SubcategoryWithRelations } from './subcategories.service';
 import { CreateSubcategoryDto }                         from './dto/create-subcategory.dto';
 import { UpdateSubcategoryDto }                         from './dto/update-subcategory.dto';
@@ -28,6 +28,7 @@ export class SubcategoriesController {
 	}
 
 	@Get( 'export/excel' )
+	@UseGuards( XAdminSecretGuard )
 	async exportExcel(
 		@Query() filters: FilterSubcategoriesDto,
 		@Res() res: Response,
@@ -42,6 +43,7 @@ export class SubcategoriesController {
 	}
 
 	@Get( 'export/pdf' )
+	@UseGuards( XAdminSecretGuard )
 	async exportPdf(
 		@Query() filters: FilterSubcategoriesDto,
 		@Res() res: Response,
@@ -61,11 +63,13 @@ export class SubcategoriesController {
 	}
 
 	@Post()
+	@UseGuards( XAdminSecretGuard )
 	async create( @Body() dto: CreateSubcategoryDto ): Promise<SubcategoryWithRelations> {
 		return await this.subcategoriesService.create( dto );
 	}
 
 	@Patch( ':id' )
+	@UseGuards( XAdminSecretGuard )
 	async update(
 		@Param( 'id' ) id: string,
 		@Body() dto: UpdateSubcategoryDto,
@@ -74,6 +78,7 @@ export class SubcategoriesController {
 	}
 
 	@Put( ':id/sizes' )
+	@UseGuards( XAdminSecretGuard )
 	@ApiOperation({ summary: 'Reemplazar tallas asociadas a una subcategoría' })
 	async setSizes(
 		@Param( 'id' ) id: string,
@@ -83,6 +88,7 @@ export class SubcategoriesController {
 	}
 
 	@Delete( ':id' )
+	@UseGuards( XAdminSecretGuard )
 	async remove( @Param( 'id' ) id: string ): Promise<Subcategory> {
 		return await this.subcategoriesService.remove( id );
 	}
