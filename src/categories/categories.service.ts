@@ -3,7 +3,7 @@ import { Injectable, NotFoundException, BadRequestException } from '@nestjs/comm
 import { Category, Subcategory, Prisma } from '@prisma/client';
 
 import { PrismaService }        from '../prisma/prisma.service';
-import { ExportService }        from '../common/export/export.service';
+import { ExportService, PdfCell } from '../common/export/export.service';
 import { CreateCategoryDto }    from './dto/create-category.dto';
 import { UpdateCategoryDto }    from './dto/update-category.dto';
 import { FilterCategoriesDto }  from './dto/filter-categories.dto';
@@ -200,7 +200,7 @@ export class CategoriesService {
 	async exportToPdf( filters?: FilterCategoriesDto ): Promise<Buffer> {
 		const categories: CategoryWithSubcategories[] = await this.findAll( filters );
 
-		const rows: any[][] = categories.map( ( cat: CategoryWithSubcategories ) => {
+		const rows: PdfCell[][] = categories.map( ( cat: CategoryWithSubcategories ): PdfCell[] => {
 			const subNames: string = cat.subcategories.map( ( s: SubcategoryWithCount ): string => s.name ).join( ', ' ) || '-';
 			const totalProds: number = cat.subcategories.reduce(
 				( sum: number, s: SubcategoryWithCount ): number => sum + ( s._count?.products || 0 ),
@@ -219,7 +219,7 @@ export class CategoriesService {
 		});
 
 		return await this.exportService.generatePdf({
-			title	: 'Fashion Glow - Catálogo de Categorías y Subcategorías',
+			title	: 'GlowByAri - Catálogo de Categorías y Subcategorías',
 			headers	: [ 'Nombre Categoría', 'Slug', 'Estado', 'Subcats', 'Prendas', 'Subcategorías Hojas', 'Fecha Registro' ],
 			widths	: [ 120, 100, 50, 45, 45, '*', 70 ],
 			rows,
