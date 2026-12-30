@@ -9,33 +9,51 @@ import {
 
 import { User, Role, Prisma } from '@prisma/client';
 
-import { PrismaService }    from '../prisma/prisma.service';
-import { LoginAdminDto }    from './dto/login-admin.dto';
-import { CreateUserDto }    from './dto/create-user.dto';
-import { UpdateUserDto }    from './dto/update-user.dto';
-import { FilterUsersDto }   from './dto/filter-users.dto';
-
+import { PrismaService }  from '../prisma/prisma.service';
+import { LoginAdminDto }  from './dto/login-admin.dto';
+import { CreateUserDto }  from './dto/create-user.dto';
+import { UpdateUserDto }  from './dto/update-user.dto';
+import { FilterUsersDto } from './dto/filter-users.dto';
 
 export interface LoginAdminResponse {
 	authorized : boolean;
 	user       : User;
 }
 
-
 @Injectable()
 export class AuthService {
+	constructor(
+		private readonly prisma: PrismaService,
+	) {}
 
-    constructor(
-        private readonly prisma: PrismaService
-    ) {}
+	async #requireActiveAdminRequester( requesterId?: string ): Promise<User> {
+		const trimmedId: string = requesterId?.trim() ?? '';
 
+		if ( !trimmedId ) {
+			throw new ForbiddenException( 'Se requiere identificación de administrador autorizado (x-requester-id)' );
+		}
 
-    async loginAdmin( dto: LoginAdminDto ): Promise<LoginAdminResponse> {
-		const user: User | null = await this.prisma.user.findUnique({
-			where : { email: dto.email.toLowerCase().trim() },
+		const requester: User | null = await this.prisma.user.findUnique({
+			where : { id : trimmedId },
 		});
 
-		if ( !user || ( user.role !== 'ADMIN' && user.role !== 'SUPER_ADMIN' ) || !user.isActive ) {
+		if (
+			!requester
+			|| !requester.isActive
+			|| ( requester.role !== Role.ADMIN && requester.role !== Role.SUPER_ADMIN )
+		) {
+			throw new ForbiddenException( 'El solicitante no tiene permisos de administrador activos' );
+		}
+
+		return requester;
+	}
+
+	async loginAdmin( dto: LoginAdminDto ): Promise<LoginAdminResponse> {
+		const user: User | null = await this.prisma.user.findUnique({
+			where : { email : dto.email.toLowerCase().trim() },
+		});
+
+		if ( !user || ( user.role !== Role.ADMIN && user.role !== Role.SUPER_ADMIN ) || !user.isActive ) {
 			throw new UnauthorizedException( 'Acceso denegado: usuario no autorizado o sin privilegios de administrador' );
 		}
 
@@ -45,60 +63,56 @@ export class AuthService {
 		};
 	}
 
-
-    async findAllUsers( filters?: FilterUsersDto ): Promise<User[]> {
+	async findAllUsers( filters?: FilterUsersDto ): Promise<User[]> {
 		const andConditions: Prisma.UserWhereInput[] = [];
 
-        const isActive = filters?.status === 'ACTIVE' ? true : filters?.status === 'INACTIVE' ? false : undefined;
-
-		andConditions.push({ isActive });
-
-		// if ( filters?.status === 'ACTIVE' ) {
-			// andConditions.push({ isActive: true });
-		// } else if ( filters?.status === 'INACTIVE' ) {
-			// andConditions.push({ isActive: false });
-		// }
-
-        if ( filters?.role && filters.role !== 'ALL' ) {
-			andConditions.push({ role: filters.role as Role });
+		if ( filters?.status === 'ACTIVE' ) {
+			andConditions.push({ isActive : true });
+		} else if ( filters?.status === 'INACTIVE' ) {
+			andConditions.push({ isActive : false });
 		}
 
-        if ( filters?.query ) {
+		if ( filters?.role && filters.role !== 'ALL' ) {
+			andConditions.push({ role : filters.role as Role });
+		}
+
+		if ( filters?.query ) {
 			const q: string = filters.query.trim();
 			andConditions.push({
 				OR : [
-					{ name  : { contains: q, mode: 'insensitive' } },
-					{ email : { contains: q, mode: 'insensitive' } },
+					{ name  : { contains : q, mode : 'insensitive' } },
+					{ email : { contains : q, mode : 'insensitive' } },
 				],
 			});
 		}
 
-		const where: Prisma.UserWhereInput = andConditions.length > 0 ? { AND: andConditions } : {};
+		const where: Prisma.UserWhereInput = andConditions.length > 0 ? { AND : andConditions } : {};
+
+		const hasPagination: boolean = filters?.page !== undefined || filters?.pageSize !== undefined;
+		const pageSize: number       = Math.min( 200, Math.max( 1, filters?.pageSize ?? 50 ) );
+		const page: number           = Math.max( 1, filters?.page ?? 1 );
 
 		return await this.prisma.user.findMany({
 			where,
-			orderBy : { createdAt: 'desc' },
+			orderBy : { createdAt : 'desc' },
+			take    : hasPagination ? pageSize : 200,
+			skip    : hasPagination ? ( page - 1 ) * pageSize : 0,
 		});
 	}
 
+	async createUser( dto: CreateUserDto, requesterId?: string ): Promise<User> {
+		const requester: User = await this.#requireActiveAdminRequester( requesterId );
 
-    async createUser( dto: CreateUserDto, requesterId?: string ): Promise<User> {
 		const existingUser: User | null = await this.prisma.user.findUnique({
-			where : { email: dto.email.toLowerCase().trim() },
+			where : { email : dto.email.toLowerCase().trim() },
 		});
 
 		if ( existingUser ) {
 			throw new ConflictException( `Ya existe un usuario registrado con el correo ${ dto.email }` );
 		}
 
-		if ( requesterId ) {
-			const requester: User | null = await this.prisma.user.findUnique({
-				where : { id: requesterId },
-			});
-
-			if ( requester && requester.role === 'ADMIN' && dto.role === 'SUPER_ADMIN' ) {
-				throw new ForbiddenException( 'Un administrador no tiene permisos para crear usuarios con rol Super Admin' );
-			}
+		if ( requester.role === Role.ADMIN && dto.role === Role.SUPER_ADMIN ) {
+			throw new ForbiddenException( 'Un administrador no tiene permisos para crear usuarios con rol Super Admin' );
 		}
 
 		return await this.prisma.user.create({
@@ -113,6 +127,8 @@ export class AuthService {
 	}
 
 	async updateUser( id: string, dto: UpdateUserDto, requesterId?: string ): Promise<User> {
+		const requester: User = await this.#requireActiveAdminRequester( requesterId );
+
 		const targetUser: User | null = await this.prisma.user.findUnique({
 			where : { id },
 		});
@@ -121,27 +137,21 @@ export class AuthService {
 			throw new NotFoundException( `Usuario con ID '${ id }' no encontrado` );
 		}
 
-		if ( requesterId ) {
-			const requester: User | null = await this.prisma.user.findUnique({
-				where : { id: requesterId },
-			});
+		if ( requester.id === id ) {
+			if ( dto.isActive === false ) {
+				throw new BadRequestException( 'No puedes desactivar tu propia cuenta en sesión' );
+			}
 
-			if ( requesterId === id ) {
-				if ( dto.isActive === false ) {
-					throw new BadRequestException( 'No puedes desactivar tu propia cuenta en sesión' );
-				}
+			if ( requester.role === Role.ADMIN && dto.role === Role.SUPER_ADMIN ) {
+				throw new ForbiddenException( 'No puedes auto-ascenderte al rol de Super Admin' );
+			}
+		} else if ( requester.role === Role.ADMIN ) {
+			if ( targetUser.role === Role.ADMIN || targetUser.role === Role.SUPER_ADMIN ) {
+				throw new ForbiddenException( 'Un administrador no tiene permisos para modificar a otro administrador ni a un Super Admin' );
+			}
 
-                if ( requester && requester.role === 'ADMIN' && dto.role === 'SUPER_ADMIN' ) {
-					throw new ForbiddenException( 'No puedes auto-ascenderte al rol de Super Admin' );
-				}
-			} else if ( requester && requester.role === 'ADMIN' ) {
-				if ( targetUser.role === 'ADMIN' || targetUser.role === 'SUPER_ADMIN' ) {
-					throw new ForbiddenException( 'Un administrador no tiene permisos para modificar a otro administrador ni a un Super Admin' );
-				}
-
-                if ( dto.role === 'SUPER_ADMIN' ) {
-					throw new ForbiddenException( 'Un administrador no tiene permisos para asignar el rol de Super Admin' );
-				}
+			if ( dto.role === Role.SUPER_ADMIN ) {
+				throw new ForbiddenException( 'Un administrador no tiene permisos para asignar el rol de Super Admin' );
 			}
 		}
 
@@ -156,8 +166,9 @@ export class AuthService {
 		});
 	}
 
+	async removeUser( id: string, requesterId?: string ): Promise<User> {
+		const requester: User = await this.#requireActiveAdminRequester( requesterId );
 
-    async removeUser( id: string, requesterId?: string ): Promise<User> {
 		const targetUser: User | null = await this.prisma.user.findUnique({
 			where : { id },
 		});
@@ -166,19 +177,13 @@ export class AuthService {
 			throw new NotFoundException( `Usuario con ID '${ id }' no encontrado` );
 		}
 
-		if ( requesterId === id ) {
+		if ( requester.id === id ) {
 			throw new BadRequestException( 'No puedes eliminar tu propia cuenta de usuario en sesión' );
 		}
 
-		if ( requesterId ) {
-			const requester: User | null = await this.prisma.user.findUnique({
-				where : { id: requesterId },
-			});
-
-			if ( requester && requester.role === 'ADMIN' ) {
-				if ( targetUser.role === 'ADMIN' || targetUser.role === 'SUPER_ADMIN' ) {
-					throw new ForbiddenException( 'Un administrador no tiene permisos para eliminar a otro administrador ni a un Super Admin' );
-				}
+		if ( requester.role === Role.ADMIN ) {
+			if ( targetUser.role === Role.ADMIN || targetUser.role === Role.SUPER_ADMIN ) {
+				throw new ForbiddenException( 'Un administrador no tiene permisos para eliminar a otro administrador ni a un Super Admin' );
 			}
 		}
 
