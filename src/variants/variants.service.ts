@@ -55,23 +55,33 @@ export class VariantsService {
 		variantId: string,
 		tx: Prisma.TransactionClient = this.prisma,
 	): Promise<VariantImagesPayload> {
-		const rawLinks = await tx.variantImage.findMany({
-			where	: { variantId },
-			orderBy	: { position: 'asc' },
-			select	: {
-				position	: true,
-				isPrimary	: true,
-				image		: {
-					select	: {
-						id		: true,
-						url		: true,
-						altText	: true,
+		const [ rawLinks, variantMeta ] = await Promise.all([
+			tx.variantImage.findMany({
+				where   : { variantId },
+				orderBy : { position : 'asc' },
+				select  : {
+					position  : true,
+					isPrimary : true,
+					image     : {
+						select : {
+							id      : true,
+							url     : true,
+							altText : true,
+						},
 					},
 				},
-			},
-		});
+			}),
+			tx.productVariant.findUnique({
+				where  : { id : variantId },
+				select : {
+					product : {
+						select : { slug : true },
+					},
+				},
+			}),
+		]);
 
-		const { primaryImage, images } = hydrateVariantImages( rawLinks );
+		const { primaryImage, images } = hydrateVariantImages( rawLinks, variantMeta?.product?.slug );
 
 		return {
 			variantId,
@@ -145,19 +155,22 @@ export class VariantsService {
 				discountPrice	: true,
 				createdAt		: true,
 				updatedAt		: true,
-				images			: {
-					orderBy	: { position: 'asc' },
-					select	: {
-						position	: true,
-						isPrimary	: true,
-						image		: {
-							select	: {
-								id		: true,
-								url		: true,
-								altText	: true,
+				images        : {
+					orderBy : { position : 'asc' },
+					select  : {
+						position  : true,
+						isPrimary : true,
+						image     : {
+							select : {
+								id      : true,
+								url     : true,
+								altText : true,
 							},
 						},
 					},
+				},
+				product       : {
+					select : { slug : true },
 				},
 			},
 		});
@@ -166,7 +179,7 @@ export class VariantsService {
 			throw new NotFoundException( `Variante '${ variantId }' no encontrada` );
 		}
 
-		const { primaryImage, images } = hydrateVariantImages( variant.images );
+		const { primaryImage, images } = hydrateVariantImages( variant.images, variant.product?.slug );
 
 		return {
 			id				: variant.id,
