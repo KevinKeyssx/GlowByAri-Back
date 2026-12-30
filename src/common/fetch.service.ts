@@ -1,58 +1,65 @@
 import { METHOD } from './http-codes';
 
-type Connect = {
-    endpoint    : string;
-    method?     : METHOD;
-    body?       : object;
+export interface Connect {
+	endpoint   : string;
+	method?    : METHOD;
+	body?      : BodyInit | Record<string, unknown>;
+	headers?   : Record<string, string>;
+	timeoutMs? : number;
 }
 
-
-export type ApiError = {
-    message : string;
-    code    : string;
-    status? : number;
-    data?   : unknown;
+export interface ApiError {
+	message : string;
+	code    : string;
+	status? : number;
+	data?   : unknown;
 }
 
+const DEFAULT_TIMEOUT_MS: number = 15_000;
 
-export const isApiError = ( error : any ) : error is ApiError => 
-    typeof error === 'object' && error !== null && 'message' in error && 'code' in error;
+export const isApiError = ( error: unknown ): error is ApiError =>
+	typeof error === 'object' && error !== null && 'message' in error && 'code' in error;
 
+export default async function connectRequest<T>({
+	method = METHOD.GET,
+	body,
+	endpoint,
+	headers = {},
+	timeoutMs = DEFAULT_TIMEOUT_MS,
+}: Connect ): Promise<T | ApiError> {
+	const isFullUrl: boolean  = endpoint.startsWith( 'http' );
+	const url: string         = isFullUrl ? endpoint : `/api/${ endpoint }`;
+	const isFormData: boolean = typeof FormData !== 'undefined' && body instanceof FormData;
+	const requestBody: BodyInit | undefined = isFormData
+		? ( body as FormData )
+		: ( body !== undefined ? ( typeof body === 'string' ? body : JSON.stringify( body ) ) : undefined );
 
-export default async function connectRequest<T> ( {
-    method  = METHOD.GET,
-    body,
-    endpoint,
-    headers = {},
-} : Connect & { headers? : Record<string, string> } ) : Promise<T | ApiError> {
-    const isFullUrl     = endpoint.startsWith ( 'http' );
-    const url           = isFullUrl ? endpoint : `/api/${ endpoint }`;
-    const isFormData    = body instanceof FormData;
+	const response: Response = await fetch( url, {
+		method,
+		body    : requestBody,
+		cache   : 'no-cache',
+		signal  : AbortSignal.timeout( timeoutMs ),
+		headers : {
+			...( !isFormData && { 'Content-Type' : 'application/json' } ),
+			Accept : 'application/json',
+			...headers,
+		},
+	});
 
-    const response = await fetch( url, {
-        method,
-        body    : isFormData ? ( body as any ) : ( body ? JSON.stringify ( body ) : undefined ),
-        cache   : 'no-cache',
-        headers : {
-            ...( !isFormData && { 'Content-Type' : 'application/json' } ),
-            'Accept' : 'application/json',
-            ...headers,
-        }
-    });
+	if ( !response.ok ) {
+		const errorData: { message? : string } = await response.json().catch( () => ({}) );
 
-    if ( !response.ok ) {
-        const errorData = await response.json().catch( () => ({}) );
+		throw {
+			message : errorData.message || 'Request failed',
+			code    : `HTTP_${ response.status }`,
+			status  : response.status,
+			data    : errorData,
+		} as ApiError;
+	}
 
-        throw {
-            message : errorData.message || 'Request failed',
-            code    : `HTTP_${response.status}`,
-            status  : response.status,
-            data    : errorData,
-        } as ApiError;
-    }
+	if ( response.status === 204 ) {
+		return true as T;
+	}
 
-    if ( response.status === 204 ) return true as T;
-
-    return await response.json() as T;
-
+	return await response.json() as T;
 }
