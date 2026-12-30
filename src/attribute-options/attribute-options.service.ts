@@ -1,10 +1,13 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import { PrismaService } from '../prisma/prisma.service';
-import { ExportService } from '../common/export/export.service';
+
 import { AttributeOption, Prisma } from '@prisma/client';
-import { CreateAttributeOptionDto } from './dto/create-attribute-option.dto';
-import { UpdateAttributeOptionDto } from './dto/update-attribute-option.dto';
-import { FilterAttributeOptionsDto } from './dto/filter-attribute-options.dto';
+
+import { PrismaService }                from '../prisma/prisma.service';
+import { ExportService, PdfCell }         from '../common/export/export.service';
+import { CreateAttributeOptionDto }     from './dto/create-attribute-option.dto';
+import { UpdateAttributeOptionDto }     from './dto/update-attribute-option.dto';
+import { FilterAttributeOptionsDto }    from './dto/filter-attribute-options.dto';
+
 
 export type AttributeOptionWithRelations = AttributeOption & {
 	definition : {
@@ -19,14 +22,17 @@ export type AttributeOptionWithRelations = AttributeOption & {
 	};
 };
 
+
 @Injectable()
 export class AttributeOptionsService {
-	constructor(
+
+    constructor(
 		private readonly prisma: PrismaService,
 		private readonly exportService: ExportService,
 	) {}
 
-	private buildWhereClause( filters?: FilterAttributeOptionsDto ): Prisma.AttributeOptionWhereInput {
+
+    #buildWhereClause( filters?: FilterAttributeOptionsDto ): Prisma.AttributeOptionWhereInput {
 		const andConditions: Prisma.AttributeOptionWhereInput[] = [];
 
 		if ( filters?.status === 'ALL' ) {
@@ -57,8 +63,9 @@ export class AttributeOptionsService {
 		};
 	}
 
-	async findAll( filters?: FilterAttributeOptionsDto ): Promise<AttributeOptionWithRelations[]> {
-		const where = this.buildWhereClause( filters );
+
+    async findAll( filters?: FilterAttributeOptionsDto ): Promise<AttributeOptionWithRelations[]> {
+		const where = this.#buildWhereClause( filters );
 
 		return await this.prisma.attributeOption.findMany({
 			where,
@@ -74,7 +81,8 @@ export class AttributeOptionsService {
 		});
 	}
 
-	async findOne( id: string ): Promise<AttributeOptionWithRelations> {
+
+    async findOne( id: string ): Promise<AttributeOptionWithRelations> {
 		const option = await this.prisma.attributeOption.findUnique({
 			where   : { id },
 			include : {
@@ -94,7 +102,8 @@ export class AttributeOptionsService {
 		return option;
 	}
 
-	async create( dto: CreateAttributeOptionDto ): Promise<AttributeOptionWithRelations> {
+
+    async create( dto: CreateAttributeOptionDto ): Promise<AttributeOptionWithRelations> {
 		const definition = await this.prisma.attributeDefinition.findUnique({
 			where : { id: dto.attributeId },
 		});
@@ -121,14 +130,19 @@ export class AttributeOptionsService {
 		});
 	}
 
-	async update( id: string, dto: UpdateAttributeOptionDto ): Promise<AttributeOptionWithRelations> {
+
+    async update(
+        id  : string,
+        dto : UpdateAttributeOptionDto
+    ): Promise<AttributeOptionWithRelations> {
 		await this.findOne( id );
 
 		if ( dto.attributeId ) {
 			const definition = await this.prisma.attributeDefinition.findUnique({
 				where : { id: dto.attributeId },
 			});
-			if ( !definition ) {
+
+            if ( !definition ) {
 				throw new NotFoundException( `No existe el atributo padre con ID '${ dto.attributeId }'` );
 			}
 		}
@@ -136,10 +150,10 @@ export class AttributeOptionsService {
 		return await this.prisma.attributeOption.update({
 			where   : { id },
 			data    : {
-				attributeId  : dto.attributeId !== undefined ? dto.attributeId : undefined,
-				displayValue : dto.displayValue !== undefined ? dto.displayValue.trim() : undefined,
-				filterSlug   : dto.filterSlug !== undefined ? dto.filterSlug.trim().toLowerCase() : undefined,
-				isActive     : dto.isActive !== undefined ? dto.isActive : undefined,
+				attributeId  : dto.attributeId  !== undefined ? dto.attributeId                     : undefined,
+				displayValue : dto.displayValue !== undefined ? dto.displayValue.trim()             : undefined,
+				filterSlug   : dto.filterSlug   !== undefined ? dto.filterSlug.trim().toLowerCase() : undefined,
+				isActive     : dto.isActive     !== undefined ? dto.isActive                        : undefined,
 			},
 			include : {
 				definition : true,
@@ -152,7 +166,8 @@ export class AttributeOptionsService {
 		});
 	}
 
-	async remove( id: string ): Promise<AttributeOption> {
+
+    async remove( id: string ): Promise<AttributeOption> {
 		const option: AttributeOptionWithRelations = await this.findOne( id );
 
 		if ( option._count.productAttributes > 0 ) {
@@ -166,19 +181,20 @@ export class AttributeOptionsService {
 		});
 	}
 
-	async exportToExcel( filters?: FilterAttributeOptionsDto ): Promise<Buffer> {
+
+    async exportToExcel( filters?: FilterAttributeOptionsDto ): Promise<Buffer> {
 		const options: AttributeOptionWithRelations[] = await this.findAll( filters );
 
 		return await this.exportService.generateExcel({
 			sheetName : 'Opciones de Atributos',
 			columns   : [
-				{ header: 'ID Opción', key: 'id', width: 28 },
-				{ header: 'Valor Mostrado', key: 'displayValue', width: 28 },
-				{ header: 'Slug de Filtro', key: 'filterSlug', width: 24 },
-				{ header: 'Atributo Padre', key: 'attributeName', width: 24 },
-				{ header: 'Estado', key: 'isActive', width: 14 },
-				{ header: 'Prendas Asignadas', key: 'productsCount', width: 18 },
-				{ header: 'Fecha Creación', key: 'createdAt', width: 18 },
+				{ header: 'ID Opción',          key: 'id',              width: 28 },
+				{ header: 'Valor Mostrado',     key: 'displayValue',    width: 28 },
+				{ header: 'Slug de Filtro',     key: 'filterSlug',      width: 24 },
+				{ header: 'Atributo Padre',     key: 'attributeName',   width: 24 },
+				{ header: 'Estado',             key: 'isActive',        width: 14 },
+				{ header: 'Prendas Asignadas',  key: 'productsCount',   width: 18 },
+				{ header: 'Fecha Creación',     key: 'createdAt',       width: 18 },
 			],
 			data      : options.map( ( opt: AttributeOptionWithRelations ) => ({
 				id            : opt.id,
@@ -192,10 +208,11 @@ export class AttributeOptionsService {
 		});
 	}
 
-	async exportToPdf( filters?: FilterAttributeOptionsDto ): Promise<Buffer> {
+
+    async exportToPdf( filters?: FilterAttributeOptionsDto ): Promise<Buffer> {
 		const options: AttributeOptionWithRelations[] = await this.findAll( filters );
 
-		const rows: any[][] = options.map( ( opt: AttributeOptionWithRelations ) => [
+		const rows: PdfCell[][] = options.map( ( opt: AttributeOptionWithRelations ): PdfCell[] => [
 			{ text: opt.displayValue, fontSize: 8 },
 			{ text: opt.filterSlug, fontSize: 8 },
 			{ text: opt.definition?.name || '-', fontSize: 8 },
@@ -205,7 +222,7 @@ export class AttributeOptionsService {
 		] );
 
 		return await this.exportService.generatePdf({
-			title   : 'Fashion Glow - Catálogo de Opciones de Atributos',
+			title   : 'GlowByAri - Catálogo de Opciones de Atributos',
 			headers : [ 'Valor Mostrado', 'Slug Filtro', 'Atributo Padre', 'Estado', 'Prendas', 'Fecha Registro' ],
 			widths  : [ 140, 120, 140, 60, 60, 80 ],
 			rows,
