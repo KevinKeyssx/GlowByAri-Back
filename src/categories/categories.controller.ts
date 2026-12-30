@@ -5,7 +5,7 @@ import { ApiTags, ApiSecurity, ApiHeader } from '@nestjs/swagger';
 
 import { Category } from '@prisma/client';
 
-import { XSecretGuard } from '../auth/guards/x-secret.guard';
+import { XSecretGuard, XAdminSecretGuard } from '../auth/guards/x-secret.guard';
 import {
     CategoriesService,
     CategoryWithSubcategories
@@ -32,6 +32,7 @@ export class CategoriesController {
 	}
 
 	@Get( 'export/excel' )
+	@UseGuards( XAdminSecretGuard )
 	async exportExcel(
 		@Query() filters: FilterCategoriesDto,
 		@Res() res: Response,
@@ -46,6 +47,7 @@ export class CategoriesController {
 	}
 
 	@Get( 'export/pdf' )
+	@UseGuards( XAdminSecretGuard )
 	async exportPdf(
 		@Query() filters: FilterCategoriesDto,
 		@Res() res: Response,
@@ -64,17 +66,14 @@ export class CategoriesController {
 		return await this.categoriesService.findOne( idOrSlug );
 	}
 
-	@Post( 'create' )
+	@Post()
+	@UseGuards( XAdminSecretGuard )
 	async create( @Body() dto: CreateCategoryDto ): Promise<Category> {
 		return await this.categoriesService.create( dto );
 	}
 
-	@Post()
-	async createDirect( @Body() dto: CreateCategoryDto ): Promise<Category> {
-		return await this.categoriesService.create( dto );
-	}
-
 	@Patch( ':id' )
+	@UseGuards( XAdminSecretGuard )
 	async update(
 		@Param( 'id' ) id: string,
 		@Body() dto: UpdateCategoryDto,
@@ -83,6 +82,7 @@ export class CategoriesController {
 	}
 
 	@Delete( ':id' )
+	@UseGuards( XAdminSecretGuard )
 	async remove( @Param( 'id' ) id: string ): Promise<Category> {
 		return await this.categoriesService.remove( id );
 	}

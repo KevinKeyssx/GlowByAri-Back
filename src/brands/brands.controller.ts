@@ -5,7 +5,7 @@ import { ApiTags, ApiSecurity, ApiHeader } from '@nestjs/swagger';
 
 import { Brand } from '@prisma/client';
 
-import { XSecretGuard } from '../auth/guards/x-secret.guard';
+import { XSecretGuard, XAdminSecretGuard } from '../auth/guards/x-secret.guard';
 import { BrandsService, BrandWithCount } from './brands.service';
 import { CreateBrandDto } from './dto/create-brand.dto';
 import { UpdateBrandDto } from './dto/update-brand.dto';
@@ -30,6 +30,7 @@ export class BrandsController {
 	}
 
 	@Get( 'export/excel' )
+	@UseGuards( XAdminSecretGuard )
 	async exportExcel(
 		@Query() filters: FilterBrandsDto,
 		@Res() res: Response,
@@ -44,6 +45,7 @@ export class BrandsController {
 	}
 
 	@Get( 'export/pdf' )
+	@UseGuards( XAdminSecretGuard )
 	async exportPdf(
 		@Query() filters: FilterBrandsDto,
 		@Res() res: Response,
@@ -62,17 +64,14 @@ export class BrandsController {
 		return await this.brandsService.findOne( idOrSlug );
 	}
 
-	@Post( 'create' )
+	@Post()
+	@UseGuards( XAdminSecretGuard )
 	async create( @Body() dto: CreateBrandDto ): Promise<BrandWithCount> {
 		return await this.brandsService.create( dto );
 	}
 
-	@Post()
-	async createDirect( @Body() dto: CreateBrandDto ): Promise<BrandWithCount> {
-		return await this.brandsService.create( dto );
-	}
-
 	@Patch( ':id' )
+	@UseGuards( XAdminSecretGuard )
 	async update(
 		@Param( 'id' ) id: string,
 		@Body() dto: UpdateBrandDto,
@@ -81,6 +80,7 @@ export class BrandsController {
 	}
 
 	@Delete( ':id' )
+	@UseGuards( XAdminSecretGuard )
 	async remove( @Param( 'id' ) id: string ): Promise<Brand> {
 		return await this.brandsService.remove( id );
 	}

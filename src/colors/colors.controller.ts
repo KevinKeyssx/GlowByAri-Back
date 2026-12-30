@@ -5,7 +5,7 @@ import { ApiTags, ApiSecurity, ApiHeader, ApiOperation } from '@nestjs/swagger';
 
 import { Color } from '@prisma/client';
 
-import { XSecretGuard }                     from '../auth/guards/x-secret.guard';
+import { XSecretGuard, XAdminSecretGuard } from '../auth/guards/x-secret.guard';
 import { ColorsService, ColorWithCount }    from './colors.service';
 import { CreateColorDto }                   from './dto/create-color.dto';
 import { UpdateColorDto }                   from './dto/update-color.dto';
@@ -30,6 +30,7 @@ export class ColorsController {
 	}
 
 	@Get( 'export/excel' )
+	@UseGuards( XAdminSecretGuard )
 	@ApiOperation({ summary: 'Exportar colores a Excel' })
 	async exportExcel(
 		@Query() filters: FilterColorsDto,
@@ -45,6 +46,7 @@ export class ColorsController {
 	}
 
 	@Get( 'export/pdf' )
+	@UseGuards( XAdminSecretGuard )
 	@ApiOperation({ summary: 'Exportar colores a PDF' })
 	async exportPdf(
 		@Query() filters: FilterColorsDto,
@@ -65,19 +67,15 @@ export class ColorsController {
 		return await this.colorsService.findOne( idOrName );
 	}
 
-	@Post( 'create' )
-	@ApiOperation({ summary: 'Crear un nuevo color' })
+	@Post()
+	@UseGuards( XAdminSecretGuard )
+	@ApiOperation({ summary : 'Crear un nuevo color' })
 	async create( @Body() dto: CreateColorDto ): Promise<ColorWithCount> {
 		return await this.colorsService.create( dto );
 	}
 
-	@Post()
-	@ApiOperation({ summary: 'Crear un nuevo color' })
-	async createDirect( @Body() dto: CreateColorDto ): Promise<ColorWithCount> {
-		return await this.colorsService.create( dto );
-	}
-
 	@Patch( ':id' )
+	@UseGuards( XAdminSecretGuard )
 	@ApiOperation({ summary: 'Actualizar un color por ID' })
 	async update(
 		@Param( 'id' ) id: string,
@@ -87,6 +85,7 @@ export class ColorsController {
 	}
 
 	@Delete( ':id' )
+	@UseGuards( XAdminSecretGuard )
 	@ApiOperation({ summary: 'Eliminar un color por ID' })
 	async remove( @Param( 'id' ) id: string ): Promise<Color> {
 		return await this.colorsService.remove( id );

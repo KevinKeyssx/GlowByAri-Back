@@ -1,7 +1,7 @@
 import { Controller, Get, Post, Patch, Delete, Param, Query, Body, Res, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiSecurity, ApiHeader } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { XSecretGuard } from '../auth/guards/x-secret.guard';
+import { XSecretGuard, XAdminSecretGuard } from '../auth/guards/x-secret.guard';
 import { AttributeOptionsService, AttributeOptionWithRelations } from './attribute-options.service';
 import { CreateAttributeOptionDto } from './dto/create-attribute-option.dto';
 import { UpdateAttributeOptionDto } from './dto/update-attribute-option.dto';
@@ -26,6 +26,7 @@ export class AttributeOptionsController {
 	}
 
 	@Get( 'export/excel' )
+	@UseGuards( XAdminSecretGuard )
 	async exportExcel(
 		@Query() filters: FilterAttributeOptionsDto,
 		@Res() res: Response,
@@ -40,6 +41,7 @@ export class AttributeOptionsController {
 	}
 
 	@Get( 'export/pdf' )
+	@UseGuards( XAdminSecretGuard )
 	async exportPdf(
 		@Query() filters: FilterAttributeOptionsDto,
 		@Res() res: Response,
@@ -58,17 +60,14 @@ export class AttributeOptionsController {
 		return await this.attributeOptionsService.findOne( id );
 	}
 
-	@Post( 'create' )
+	@Post()
+	@UseGuards( XAdminSecretGuard )
 	async create( @Body() dto: CreateAttributeOptionDto ): Promise<AttributeOptionWithRelations> {
 		return await this.attributeOptionsService.create( dto );
 	}
 
-	@Post()
-	async createDirect( @Body() dto: CreateAttributeOptionDto ): Promise<AttributeOptionWithRelations> {
-		return await this.attributeOptionsService.create( dto );
-	}
-
 	@Patch( ':id' )
+	@UseGuards( XAdminSecretGuard )
 	async update(
 		@Param( 'id' ) id: string,
 		@Body() dto: UpdateAttributeOptionDto,
@@ -77,6 +76,7 @@ export class AttributeOptionsController {
 	}
 
 	@Delete( ':id' )
+	@UseGuards( XAdminSecretGuard )
 	async remove( @Param( 'id' ) id: string ): Promise<AttributeOption> {
 		return await this.attributeOptionsService.remove( id );
 	}

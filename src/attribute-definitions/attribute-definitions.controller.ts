@@ -21,7 +21,7 @@ import {
     AttributeDefinitionsService,
     AttributeDefinitionWithOptions
 }                                           from './attribute-definitions.service';
-import { XSecretGuard }                     from '../auth/guards/x-secret.guard';
+import { XSecretGuard, XAdminSecretGuard }  from '../auth/guards/x-secret.guard';
 import { CreateAttributeDefinitionDto }     from './dto/create-attribute-definition.dto';
 import { UpdateAttributeDefinitionDto }     from './dto/update-attribute-definition.dto';
 import { FilterAttributeDefinitionsDto }    from './dto/filter-attribute-definitions.dto';
@@ -45,6 +45,7 @@ export class AttributeDefinitionsController {
 	}
 
 	@Get( 'export/excel' )
+	@UseGuards( XAdminSecretGuard )
 	async exportExcel(
 		@Query() filters: FilterAttributeDefinitionsDto,
 		@Res() res: Response,
@@ -59,6 +60,7 @@ export class AttributeDefinitionsController {
 	}
 
 	@Get( 'export/pdf' )
+	@UseGuards( XAdminSecretGuard )
 	async exportPdf(
 		@Query() filters: FilterAttributeDefinitionsDto,
 		@Res() res: Response,
@@ -77,17 +79,14 @@ export class AttributeDefinitionsController {
 		return await this.attributeDefinitionsService.findOne( idOrSlug );
 	}
 
-	@Post( 'create' )
+	@Post()
+	@UseGuards( XAdminSecretGuard )
 	async create( @Body() dto: CreateAttributeDefinitionDto ): Promise<AttributeDefinition> {
 		return await this.attributeDefinitionsService.create( dto );
 	}
 
-	@Post()
-	async createDirect( @Body() dto: CreateAttributeDefinitionDto ): Promise<AttributeDefinition> {
-		return await this.attributeDefinitionsService.create( dto );
-	}
-
 	@Patch( ':id' )
+	@UseGuards( XAdminSecretGuard )
 	async update(
 		@Param( 'id' ) id: string,
 		@Body() dto: UpdateAttributeDefinitionDto,
@@ -96,6 +95,7 @@ export class AttributeDefinitionsController {
 	}
 
 	@Delete( ':id' )
+	@UseGuards( XAdminSecretGuard )
 	async remove(
 		@Param( 'id' ) id: string,
 		@Headers( 'x-requester-id' ) requesterId?: string,
