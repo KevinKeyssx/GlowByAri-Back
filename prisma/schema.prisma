@@ -82,6 +82,9 @@ model Product {
     attributes  ProductAttribute[]
 
     @@index([isActive, isFeatured])
+    @@index([isActive, createdAt])
+    @@index([isActive, minEffectivePrice])
+    @@index([isActive, discountPrice])
     @@index([subcategoryId])
     @@index([brandId])
     @@index([minEffectivePrice])
@@ -172,6 +175,7 @@ model ProductVariant {
     @@index([productId])
     @@index([colorId])
     @@index([sizeId])
+    @@index([stock])
     @@map("product_variants")
 }
 
@@ -184,7 +188,7 @@ model ProductImage {
     createdAt   DateTime @default(now())
     updatedAt   DateTime @updatedAt
 
-    product       Product?       @relation(fields: [productId], references: [id], onDelete: SetNull)
+    product       Product?       @relation(fields: [productId], references: [id], onDelete: Cascade)
     variantImages VariantImage[]
 
     @@index([productId])
