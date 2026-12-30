@@ -5,7 +5,7 @@ import { ApiTags, ApiSecurity, ApiHeader, ApiOperation } from '@nestjs/swagger';
 
 import { Size } from '@prisma/client';
 
-import { XSecretGuard }                     from '../auth/guards/x-secret.guard';
+import { XSecretGuard, XAdminSecretGuard } from '../auth/guards/x-secret.guard';
 import { SizesService, SizeWithRelations }  from './sizes.service';
 import { CreateSizeDto }                    from './dto/create-size.dto';
 import { UpdateSizeDto }                    from './dto/update-size.dto';
@@ -30,6 +30,7 @@ export class SizesController {
 	}
 
 	@Get( 'export/excel' )
+	@UseGuards( XAdminSecretGuard )
 	@ApiOperation({ summary: 'Exportar tallas a Excel' })
 	async exportExcel(
 		@Query() filters: FilterSizesDto,
@@ -45,6 +46,7 @@ export class SizesController {
 	}
 
 	@Get( 'export/pdf' )
+	@UseGuards( XAdminSecretGuard )
 	@ApiOperation({ summary: 'Exportar tallas a PDF' })
 	async exportPdf(
 		@Query() filters: FilterSizesDto,
@@ -65,19 +67,15 @@ export class SizesController {
 		return await this.sizesService.findOne( id );
 	}
 
-	@Post( 'create' )
-	@ApiOperation({ summary: 'Crear una nueva talla' })
+	@Post()
+	@UseGuards( XAdminSecretGuard )
+	@ApiOperation({ summary : 'Crear una nueva talla' })
 	async create( @Body() dto: CreateSizeDto ): Promise<SizeWithRelations> {
 		return await this.sizesService.create( dto );
 	}
 
-	@Post()
-	@ApiOperation({ summary: 'Crear una nueva talla' })
-	async createDirect( @Body() dto: CreateSizeDto ): Promise<SizeWithRelations> {
-		return await this.sizesService.create( dto );
-	}
-
 	@Patch( ':id' )
+	@UseGuards( XAdminSecretGuard )
 	@ApiOperation({ summary: 'Actualizar una talla por ID' })
 	async update(
 		@Param( 'id' ) id: string,
@@ -87,6 +85,7 @@ export class SizesController {
 	}
 
 	@Delete( ':id' )
+	@UseGuards( XAdminSecretGuard )
 	@ApiOperation({ summary: 'Eliminar una talla por ID' })
 	async remove( @Param( 'id' ) id: string ): Promise<Size> {
 		return await this.sizesService.remove( id );
