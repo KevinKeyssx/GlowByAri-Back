@@ -2,6 +2,7 @@ import { randomBytes } from 'crypto';
 import { BadRequestException } from '@nestjs/common';
 import type { MulterOptions } from '@nestjs/platform-express/multer/interfaces/multer-options.interface';
 import type { ColorFamily } from '@prisma/client';
+import { ENVS } from '../../config/envs';
 
 export interface VariantImageResponse {
 	id			: string;
@@ -86,15 +87,67 @@ export function normalizeVariantImages<T extends NormalizableVariantImage>( item
 	}) );
 }
 
-export function hydrateVariantImages( rawVariantImages: any[] ): HydratedVariantImagesResult {
+export interface RawVariantImageInput {
+	position?  : number;
+	isPrimary? : boolean;
+	image      : {
+		id       : string;
+		url      : string;
+		altText? : string | null;
+	} | null;
+}
+
+export function resolveProductImageUrl(
+	rawUrl      : string,
+	productSlug?: string | null,
+): string {
+	if ( !rawUrl ) {
+		return '';
+	}
+
+	const trimmedUrl: string = rawUrl.trim();
+	if ( !trimmedUrl ) {
+		return '';
+	}
+
+	if ( trimmedUrl.startsWith( 'http://' ) || trimmedUrl.startsWith( 'https://' ) ) {
+		return trimmedUrl;
+	}
+
+	const cleanBase: string   = ENVS.CLOUDINARY_BASE_URL.replace( /\/+$/, '' );
+	const cleanFolder: string = ENVS.FILE_MANAGER.FOLDER.replace( /^\/+|\/+$/g, '' );
+	const cleanFile: string   = trimmedUrl.replace( /^\/+/, '' );
+
+	if ( productSlug && productSlug.trim().length > 0 ) {
+		const cleanSlug: string = productSlug.trim().replace( /^\/+|\/+$/g, '' );
+		return `${ cleanBase }/${ cleanFolder }/products/${ cleanSlug }/${ cleanFile }`;
+	}
+
+	return `${ cleanBase }/${ cleanFolder }/${ cleanFile }`;
+}
+
+export function resolvePoolImages(
+	poolImages  : ProductImagePoolItem[],
+	productSlug?: string | null,
+): ProductImagePoolItem[] {
+	return ( poolImages || [] ).map( ( img: ProductImagePoolItem ): ProductImagePoolItem => ({
+		...img,
+		url : resolveProductImageUrl( img.url, productSlug ),
+	}) );
+}
+
+export function hydrateVariantImages(
+	rawVariantImages : RawVariantImageInput[],
+	productSlug?     : string | null,
+): HydratedVariantImagesResult {
 	const mapped: VariantImageResponse[] = ( rawVariantImages || [] )
-		.filter( ( vi: any ): boolean => Boolean( vi?.image ) )
-		.map( ( vi: any ): VariantImageResponse => ({
-			id			: vi.image.id,
-			url			: vi.image.url,
-			altText		: vi.image.altText ?? null,
-			position	: vi.position ?? 0,
-			isPrimary	: Boolean( vi.isPrimary ),
+		.filter( ( vi: RawVariantImageInput ): vi is RawVariantImageInput & { image : NonNullable<RawVariantImageInput['image']> } => Boolean( vi?.image ) )
+		.map( ( vi ): VariantImageResponse => ({
+			id        : vi.image.id,
+			url       : resolveProductImageUrl( vi.image.url, productSlug ),
+			altText   : vi.image.altText ?? null,
+			position  : vi.position ?? 0,
+			isPrimary : Boolean( vi.isPrimary ),
 		}) )
 		.sort( ( a: VariantImageResponse, b: VariantImageResponse ): number => a.position - b.position );
 
@@ -121,7 +174,9 @@ export function generateProductSlug( name: string ): string {
 		.replace( /[^a-z0-9\s-]/g, '' )
 		.trim()
 		.replace( /\s+/g, '-' )
-		.replace( /-+/g, '-' );
+		.replace( /-+/g, '-' )
+		.slice( 0, 60 )
+		.replace( /-+$/, '' );
 
 	const uniqueSuffix: string = randomBytes( 4 ).toString( 'hex' );
 	return baseSlug ? `${ baseSlug }-${ uniqueSuffix }` : `prod-${ uniqueSuffix }`;
