@@ -22,7 +22,7 @@ import { ApiTags, ApiSecurity, ApiHeader, ApiOperation, ApiConsumes, ApiBody, Ap
 import { Product } from '@prisma/client';
 
 import { ENVS }                 from '../config/envs';
-import { XSecretGuard }         from '../auth/guards/x-secret.guard';
+import { XSecretGuard, XAdminSecretGuard } from '../auth/guards/x-secret.guard';
 import {
 	ProductsService,
 	ProductWithRelations,
@@ -50,6 +50,12 @@ import { UpdateProductDto }     from './dto/update-product.dto';
 @Controller( 'products' )
 export class ProductsController {
 
+	readonly #createPayloadPipe: ValidationPipe = new ValidationPipe({
+		whitelist            : true,
+		transform            : true,
+		forbidNonWhitelisted : true,
+	});
+
 	constructor(
 		private readonly productsService: ProductsService
 	) {}
@@ -70,15 +76,9 @@ export class ProductsController {
 			}
 		}
 
-		const pipe: ValidationPipe = new ValidationPipe({
-			whitelist				: true,
-			transform				: true,
-			forbidNonWhitelisted	: false,
-		});
-
-		return await pipe.transform( parsedPayload, {
-			type		: 'body',
-			metatype	: CreateProductDto,
+		return await this.#createPayloadPipe.transform( parsedPayload, {
+			type     : 'body',
+			metatype : CreateProductDto,
 		});
 	}
 
@@ -130,6 +130,7 @@ export class ProductsController {
 
 
 	@Get( 'export/excel' )
+	@UseGuards( XAdminSecretGuard )
 	async exportExcel(
 		@Query() filters: FilterProductsDto,
 		@Res() res: Response,
@@ -145,6 +146,7 @@ export class ProductsController {
 
 
 	@Get( 'export/pdf' )
+	@UseGuards( XAdminSecretGuard )
 	async exportPdf(
 		@Query() filters: FilterProductsDto,
 		@Res() res: Response,
@@ -160,6 +162,7 @@ export class ProductsController {
 
 
 	@Get( ':id/images' )
+	@UseGuards( XAdminSecretGuard )
 	@ApiOperation({ summary: 'Obtener el pool completo de imágenes de un producto (Admin)' })
 	async getPoolImages( @Param( 'id' ) id: string ): Promise<ProductImagePoolItem[]> {
 		return await this.productsService.getPoolImages( id );
@@ -177,21 +180,22 @@ export class ProductsController {
 	}
 
 
-	@Post( 'create' )
+	@Post()
+	@UseGuards( XAdminSecretGuard )
 	@UseInterceptors( FilesInterceptor( 'files', ENVS.FILE_MANAGER.UPLOAD_LIMIT, IMAGE_MULTER_OPTIONS ) )
 	@ApiConsumes( 'multipart/form-data' )
-	@ApiOperation({ summary: 'Crear producto con imágenes (files[]) y variantes mapeadas por tempId' })
+	@ApiOperation({ summary : 'Crear producto con imágenes (files[]) y variantes mapeadas por tempId' })
 	@ApiBody({
-		schema	: {
-			type		: 'object',
-			properties	: {
-				files	: {
-					type	: 'array',
-					items	: { type: 'string', format: 'binary' },
+		schema : {
+			type       : 'object',
+			properties : {
+				files : {
+					type  : 'array',
+					items : { type : 'string', format : 'binary' },
 				},
-				data	: {
-					type		: 'string',
-					description	: 'JSON stringificado de CreateProductDto (sin slug, con images[{ tempId, altText? }] alineado a files[])',
+				data  : {
+					type        : 'string',
+					description : 'JSON stringificado de CreateProductDto (sin slug, con images[{ tempId, altText? }] alineado a files[])',
 				},
 			},
 		},
@@ -205,35 +209,8 @@ export class ProductsController {
 	}
 
 
-	@Post()
-	@UseInterceptors( FilesInterceptor( 'files', ENVS.FILE_MANAGER.UPLOAD_LIMIT, IMAGE_MULTER_OPTIONS ) )
-	@ApiConsumes( 'multipart/form-data' )
-	@ApiOperation({ summary: 'Crear producto con imágenes (files[]) y variantes mapeadas por tempId' })
-	@ApiBody({
-		schema	: {
-			type		: 'object',
-			properties	: {
-				files	: {
-					type	: 'array',
-					items	: { type: 'string', format: 'binary' },
-				},
-				data	: {
-					type		: 'string',
-					description	: 'JSON stringificado de CreateProductDto (sin slug, con images[{ tempId, altText? }] alineado a files[])',
-				},
-			},
-		},
-	})
-	async createDirect(
-		@UploadedFiles() files: Express.Multer.File[],
-		@Body( 'data' ) rawData: unknown,
-	): Promise<ProductWithRelations> {
-		const dto: CreateProductDto = await this.#parseAndValidateCreatePayload( rawData );
-		return await this.productsService.create( dto, files || [] );
-	}
-
-
 	@Post( ':id/images' )
+	@UseGuards( XAdminSecretGuard )
 	@UseInterceptors( FilesInterceptor( 'files', ENVS.FILE_MANAGER.UPLOAD_LIMIT, IMAGE_MULTER_OPTIONS ) )
 	@ApiConsumes( 'multipart/form-data' )
 	@ApiOperation({ summary: 'Agregar nuevas imágenes al pool de un producto existente' })
@@ -263,6 +240,7 @@ export class ProductsController {
 
 
 	@Patch( ':id' )
+	@UseGuards( XAdminSecretGuard )
 	async update(
 		@Param( 'id' ) id: string,
 		@Body() dto: UpdateProductDto,
@@ -272,6 +250,7 @@ export class ProductsController {
 
 
 	@Delete( ':id/variants' )
+	@UseGuards( XAdminSecretGuard )
 	@ApiOperation({ summary: 'Eliminar todas las variantes e imágenes del producto para permitir cambio de subcategoría' })
 	async deleteAllVariants( @Param( 'id' ) id: string ): Promise<DeleteAllVariantsResult> {
 		return await this.productsService.deleteAllVariants( id );
@@ -279,6 +258,7 @@ export class ProductsController {
 
 
 	@Delete( ':id/images/:imageId' )
+	@UseGuards( XAdminSecretGuard )
 	@ApiOperation({ summary: 'Eliminar imagen del pool (cascada en variant_images y Cloudinary)' })
 	async removePoolImage(
 		@Param( 'id' ) id: string,
@@ -289,6 +269,7 @@ export class ProductsController {
 
 
 	@Delete( ':id' )
+	@UseGuards( XAdminSecretGuard )
 	@ApiOperation({ summary: 'Eliminar producto, sus imágenes en BD y carpeta completa en Cloudinary' })
 	async remove( @Param( 'id' ) id: string ): Promise<Product> {
 		return await this.productsService.remove( id );
