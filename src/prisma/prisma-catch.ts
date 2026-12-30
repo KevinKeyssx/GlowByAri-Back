@@ -1,77 +1,95 @@
 import {
-    BadRequestException,
-    ForbiddenException,
-    InternalServerErrorException,
-    Logger,
-    NotFoundException,
-    UnauthorizedException,
-    UnprocessableEntityException
+	BadRequestException,
+	ConflictException,
+	ForbiddenException,
+	InternalServerErrorException,
+	Logger,
+	NotFoundException,
+	UnauthorizedException,
+	UnprocessableEntityException,
 } from '@nestjs/common';
 
-
 export enum ERROR_MESSAGES {
-    ALREADY_EXISTS  = 'P2002',
-    NOT_FOUND       = 'P2003',
-    NOT_UNIQUE      = 'P2004',
-    NOT_NULL        = 'P2005',
-    NOT_EXIST       = 'P2025',
-    UNKNOWN         = 'P0000x',
+	ALREADY_EXISTS = 'P2002',
+	FOREIGN_KEY    = 'P2003',
+	NOT_UNIQUE     = 'P2004',
+	NOT_NULL       = 'P2005',
+	NOT_EXIST      = 'P2025',
+	UNKNOWN        = 'P0000x',
 }
 
+interface PrismaErrorLike {
+	status?  : number;
+	code?    : string;
+	message? : string;
+	meta?    : {
+		modelName?          : string;
+		driverAdapterError? : {
+			cause? : {
+				originalMessage? : string;
+			};
+		};
+	};
+}
+
+const asPrismaErrorLike = ( exception: unknown ): PrismaErrorLike => {
+	if ( typeof exception === 'object' && exception !== null ) {
+		return exception as PrismaErrorLike;
+	}
+
+	return {};
+};
 
 export class PrismaException {
-    static readonly #logger = new Logger( PrismaException.name );
+	static readonly #logger: Logger = new Logger( PrismaException.name );
 
-    static catch( exception: any, message?: string ) {
-        const response = exception?.meta?.driverAdapterError?.cause?.originalMessage || exception.message || 'Ocurrió una explosión, ya estamos modificando la fórmula.';
+	static catch( exception: unknown, message?: string ): never {
+		const err: PrismaErrorLike = asPrismaErrorLike( exception );
+		const internalDetail: string =
+			err.meta?.driverAdapterError?.cause?.originalMessage
+			|| err.message
+			|| ( exception instanceof Error ? exception.message : String( exception ) );
 
-        if ( exception.status === 400 ) {
-            this.#logger.error( response );
-            throw new BadRequestException( response );
-        }
+		this.#logger.error( `Database/Service error (status=${ err.status ?? 'n/a' }, code=${ err.code ?? 'n/a' }): ${ internalDetail }` );
 
-        if ( exception.status === 401 ) {
-            this.#logger.error( response );
-            throw new UnauthorizedException( response );
-        }
+		const safeMessage: string = message || 'Error al procesar la solicitud.';
 
-        if ( exception.status === 403 ) {
-            this.#logger.error( response );
-            throw new ForbiddenException( response );
-        }
+		if ( err.status === 400 ) {
+			throw new BadRequestException( safeMessage );
+		}
 
-        if ( exception.status === 404 ) {
-            this.#logger.error( response );
-            throw new NotFoundException( response );
-        }
+		if ( err.status === 401 ) {
+			throw new UnauthorizedException( message || 'No autorizado.' );
+		}
 
-        if ( exception.status === 409 ) {
-            this.#logger.error( response );
-            throw new BadRequestException( response );
-        }
+		if ( err.status === 403 ) {
+			throw new ForbiddenException( message || 'Acceso denegado.' );
+		}
 
-        if ( exception.status === 422 ) {
-            this.#logger.error( response );
-            throw new UnprocessableEntityException( response );
-        }
+		if ( err.status === 404 ) {
+			throw new NotFoundException( message || 'Recurso no encontrado.' );
+		}
 
-        if ( exception.code === ERROR_MESSAGES.ALREADY_EXISTS ) {
-            this.#logger.error(`${message ?? exception.meta.modelName} already exists.`);
-            throw new BadRequestException( `${ message ?? exception.meta.modelName} already exists.` );
-        }
+		if ( err.status === 409 ) {
+			throw new ConflictException( message || 'El recurso ya existe o presenta un conflicto.' );
+		}
 
-        if ( exception.code === ERROR_MESSAGES.NOT_FOUND ) {
-            const id = 'Record is in use and cannot be deleted.';
-            this.#logger.error( `${message ?? id} not found.`);
-            throw new NotFoundException( `${ message ?? id} not found.` );
-        }
+		if ( err.status === 422 ) {
+			throw new UnprocessableEntityException( safeMessage );
+		}
 
-        if ( exception.code === ERROR_MESSAGES.NOT_EXIST ) {
-            this.#logger.error( `${message ?? 'Record' } Not exist.` );
-            throw new NotFoundException( `${ message ?? 'Record'} Not exist.` );
-        }
+		if ( err.code === ERROR_MESSAGES.ALREADY_EXISTS ) {
+			throw new ConflictException( `${ message ?? err.meta?.modelName ?? 'El registro' } ya existe.` );
+		}
 
-        this.#logger.error( `Error unknown ${ERROR_MESSAGES.UNKNOWN}: ${exception.code}` );
-        throw new InternalServerErrorException( `Error unknown ${ERROR_MESSAGES.UNKNOWN}: ${exception.code}` );
-    }
+		if ( err.code === ERROR_MESSAGES.FOREIGN_KEY ) {
+			throw new BadRequestException( message ?? 'El registro está en uso o referencia una entidad inválida.' );
+		}
+
+		if ( err.code === ERROR_MESSAGES.NOT_EXIST ) {
+			throw new NotFoundException( `${ message ?? 'El registro' } no existe.` );
+		}
+
+		throw new InternalServerErrorException( `Error interno inesperado (${ ERROR_MESSAGES.UNKNOWN }).` );
+	}
 }
