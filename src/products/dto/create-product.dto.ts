@@ -7,6 +7,7 @@ import {
 	IsBoolean,
 	IsArray,
 	Min,
+	MaxLength,
 	ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -84,6 +85,7 @@ export class CreateProductDto {
 
 	@IsString()
 	@IsNotEmpty()
+	@MaxLength( 20000 )
 	description: string;
 
 	@IsEnum( Gender )
