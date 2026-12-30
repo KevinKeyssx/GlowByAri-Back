@@ -1,5 +1,72 @@
-import { IsString, IsEnum, IsInt, IsOptional, IsBoolean, IsArray, ValidateIf } from 'class-validator';
+import {
+	IsString,
+	IsNotEmpty,
+	IsEnum,
+	IsInt,
+	IsOptional,
+	IsBoolean,
+	IsArray,
+	Min,
+	MaxLength,
+	ValidateIf,
+	ValidateNested,
+} from 'class-validator';
+import { Type } from 'class-transformer';
 import { Gender } from '@prisma/client';
+
+export class UpdateVariantImageItemDto {
+	@IsString()
+	@IsNotEmpty()
+	imageId: string;
+
+	@IsInt()
+	@Min( 0 )
+	position: number;
+
+	@IsBoolean()
+	isPrimary: boolean;
+}
+
+export class UpdateProductVariantItemDto {
+	@IsOptional()
+	@IsString()
+	@IsNotEmpty()
+	id?: string;
+
+	@IsString()
+	@IsNotEmpty()
+	sku: string;
+
+	@IsString()
+	@IsNotEmpty()
+	sizeId: string;
+
+	@IsString()
+	@IsNotEmpty()
+	colorId: string;
+
+	@IsInt()
+	@Min( 0 )
+	stock: number;
+
+	@IsOptional()
+	@ValidateIf( ( _o: unknown, value: unknown ): boolean => value !== null )
+	@IsInt()
+	@Min( 0 )
+	price?: number | null;
+
+	@IsOptional()
+	@ValidateIf( ( _o: unknown, value: unknown ): boolean => value !== null )
+	@IsInt()
+	@Min( 0 )
+	discountPrice?: number | null;
+
+	@IsOptional()
+	@IsArray()
+	@ValidateNested({ each : true })
+	@Type( () => UpdateVariantImageItemDto )
+	images?: UpdateVariantImageItemDto[];
+}
 
 export class UpdateProductDto {
 	@IsOptional()
@@ -16,6 +83,7 @@ export class UpdateProductDto {
 
 	@IsOptional()
 	@IsString()
+	@MaxLength( 20000 )
 	description?: string;
 
 	@IsOptional()
@@ -37,7 +105,7 @@ export class UpdateProductDto {
 
 	@IsOptional()
 	@IsArray()
-	@IsString({ each: true })
+	@IsString({ each : true })
 	searchKeywords?: string[];
 
 	@IsOptional()
@@ -50,6 +118,12 @@ export class UpdateProductDto {
 
 	@IsOptional()
 	@IsArray()
-	@IsString({ each: true })
+	@IsString({ each : true })
 	attributeOptionIds?: string[];
+
+	@IsOptional()
+	@IsArray()
+	@ValidateNested({ each : true })
+	@Type( () => UpdateProductVariantItemDto )
+	variants?: UpdateProductVariantItemDto[];
 }
